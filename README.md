@@ -1,54 +1,44 @@
-# Two browsers, one engine room 3.2.0
+# Nothing Browser 1.0
 
-**Nothing Browser 3.2.0**: black, dots, one line of light at the side, now in liquid glass. It follows Wothing OS and DotBar.
-**Something Browser 1.0.0** is the Mac design that used to be Nothing Browser 2.0. It follows WacOS.
+Black, dots, one line of light. Written in Rust: the whole interface is part of the app and drawn by the graphics card. Websites use Microsoft's Chromium
+engine (WebView2), which is not Rust.
 
-They are separate programs. Each has its own tabs, history, settings, sign-ins, icon and installer, and they can run side by side.
-Both are written in Rust: the whole interface is part of the app and drawn by the graphics card. Websites use Microsoft's Chromium
-engine (WebView2), which is not Rust and is where most of the memory goes in both.
+![Start page poster](docs/01-start-page-poster.jpg)
 
 ## Download
 
-- `Nothing-Browser-Setup-3.2.0.exe`
-- `Nothing-Browser-3.2.0-portable.exe`
+- **Nothing-Browser-Setup-1.0.exe** (1.6 MB): Installer for Nothing Browser 1.0. Run it and it sets everything up.
+- **Nothing-Browser-1.0-portable.exe** (3.9 MB): Nothing Browser 1.0 in one file. Nothing to install, just run it.
 
 Get it from [Releases](https://github.com/Mon4rch-os/Nothing-Browser/releases/latest). It isn't code-signed, so Windows may warn the first time.
 
-## Measured on Mon4rch's PC
-Same three pages open (example.com, a Wikipedia article, a GitHub project), memory in use by all processes together, as the Task Manager counts it:
+## New in 1.0
 
-| | 2.0.0 | Nothing 3.0.0 | Something 1.0.0 |
-|---|---|---|---|
-| Right after opening them | 333 MB | 294 to 340 MB | 299 to 315 MB |
-| Half a minute later | not measured | 261 MB | 271 MB |
-| Minimised | 283 MB | 184 MB | 189 MB |
-| The app without the web engine | 32 MB | 26 to 35 MB | 29 to 30 MB |
-| Window drawn after | 182 ms | 127 to 221 ms | 132 to 224 ms |
+**Videos that get along with Wallpaper Engine.** Videos stay solid while the rest of a page can be see-through. Where Wallpaper Engine is used, the processor reads videos,
+so that the graphics card's video reader isn't shared with a moving wallpaper (*Settings > Video > Who reads videos*). The wallpaper can also go quiet or stand still while something plays.
 
-One or two starts each, so differences of 20 or 30 MB between runs mean nothing. The saving is real for pages you aren't looking at and
-for a minimised window. With a page in front, all three need about the same, because the page itself is the largest part.
+**Settings with an overview.** A small live picture of your browser and a tile for every part. *Changed* lists only what you changed; the red dot in front of an option puts it back.
 
----
+**Six start pages.** Poster, List, Orbit, Halves, Board and Blank. Right-click the start page to switch.
 
-# Nothing Browser 3.2.0
+**A spine that can stand or lie.** On a side, along the top or along the bottom, with your tabs as lights, names or icons.
 
-**New in 3.2.** Little sounds for tabs, menus, saving, downloads and typing in the browser's own fields, in four kits. They are switched on once; *Settings* has
-the kit, or none. While Wothing OS runs, its volume and kit count.
+**Four kinds of menus.** Buttons first, Plain, Numbered, Tiles.
 
-**New in 3.1.** Liquid glass: light catches the rim of the page, menus and widgets, and more of your wallpaper comes through. While Wothing OS runs, the
-browser wears its colours (*Settings > DotBar and Wothing*). Settings you had changed stay as they were; the old look is *Quick looks > Plain glass*.
-The settings from before are kept once as `settings-3.0`.
+**Over 300 options,** 10 themes, 29 ready looks, 34 widgets and a Glyph with many toys.
+
+**Careful with memory.** Long videos keep at most 60 MB loaded ahead, 30 MB with *Memory > Least*. If the web engine ever stops, the browser starts again with the same tabs.
 
 ## The spine
-One strip at the side holds everything. No toolbar, no address bar, no tab bar.
+One strip holds everything. No toolbar, no address bar.
 | | |
 |---|---|
 | Three dots | Close, minimise, zoom |
 | Segments | Your tabs. The bright one is open. Drag to reorder, middle-click closes |
-| Rest the pointer on them | The index opens, with names. **Ctrl+B** keeps it open |
+| Rest the pointer on them | The index opens, with names. **Ctrl+B** keeps it open. On a lying spine, the small list button opens it |
 | Plus | A new tab |
 | The site's name | Click it, or **Ctrl+L**, to type an address or a search |
-| Display at the bottom | The Glyph |
+| The round display | The Glyph |
 
 ## Typing
 On the start page, just type. Anywhere else **Ctrl+L**. What you type becomes large dots, answers are numbered: **Alt+1** to **Alt+9** picks one,
@@ -56,14 +46,14 @@ On the start page, just type. Anywhere else **Ctrl+L**. What you type becomes la
 
 ## The Glyph
 A small round display of 13 or 25 dots across. Most of the time it shows a toy: clock, hands, eyes, weather, moon, hourglass, day, planets, sound, tabs,
-memory, dice, or one you draw yourself, also moving. When something happens it tells you instead: a page loading, a download's progress, a timer.
+memory, dice, life, rain, wave, radar, helix, heart, or one you draw yourself, also moving. When something happens it tells you instead: a page loading, a download's progress, a timer.
 - Click it for the next toy, turn the wheel over it, or right-click it for the whole list. What a click and the wheel do can be changed.
 - *Settings > Glyph* has the editor. Drawings can be shared as a code.
 - The edge of the page can light up too: for downloads, timers, messages, or the music.
 
 ## The Board
-The start page is a grid of 24 widgets: clocks, date, world time, weather, sites, a Glyph, what's playing, focus timer, notes, to do, calendar, the year in dots,
-time on sites, memory, downloads, moon, photo, your own lines and more.
+A grid of 34 widgets: clocks, date, world time, weather, sites, a Glyph, what's playing, focus timer, stopwatch, notes, to do, calendar, week, the year in dots,
+search, bookmarks, lately visited, a habit, a tally, breathing, time on sites, memory, downloads, moon, photo and more.
 Right-click the board and choose **Edit**. Drag to move, press the corner for another size, add from the tray at the bottom.
 Every widget can have its own colour and face.
 
@@ -71,26 +61,14 @@ Every widget can have its own colour and face.
 *Settings > DotBar and Wothing* chooses what to take from it: colours, corners, icons, speed, clock, weather, pinned sites and photo. It reads DotBar's own settings file and never writes to it.
 
 ## Make it yours
-Over 230 options in thirteen sections, and *Look* starts with fourteen ready ones. Four themes, any one colour, or a colour of your own for each part. Dot shape and size,
-corners, lines, glass, what each part of the spine shows and where, how the index and typing page look, how much every part moves.
+*Settings > This browser* starts with 29 ready looks. After that: any colour, or one for each part, dot shape and size, corners, lines, glass, what the spine shows
+and where, how the index and typing page look, how much every part moves. *Surprise Me* on the overview mixes one for you. A look can be shared as a short code.
 
 ## Nothing apps (off)
 *Settings > Nothing apps* can put your Nothing Explorer, Terminal and Text one click away. It is **off until you turn it on**. When on, it looks through the Start menu
 for apps with those names, can start them when you ask, and leaves its colours in `%APPDATA%\Nothing\apps` for them to read.
 
----
-
-# Something Browser 1.0.0
-The 2.0 design with its sidebar, traffic lights and themes, over 230 options, plus the memory work above.
-
-- **First start:** it copies tabs, bookmarks, history, settings and sign-ins from Nothing Browser 2.0. Nothing Browser keeps its own. Close Nothing Browser before that first start, or some sign-ins may not come along.
-- **WacOS** (*Settings > WacOS*): real menus in its menu bar, its window layout menu on the green button, New Window and your sites in the Dock icon's menu.
-- DotBar's options are gone from here.
-
----
-
-# Both
-
+## Keys
 | | |
 |---|---|
 | Menu, Settings | **Alt+M**, **Ctrl+,** |
@@ -114,20 +92,48 @@ Open the Chrome Web Store (Menu > Extensions), press **Add**, read what it may d
 Some can't work, because WebView2 lacks parts of Chrome: extensions that only act after a click on their icon, side panels, extension shortcuts, Chrome themes, and old Manifest V2 ones such as the original uBlock Origin.
 
 ## Install
-Run the two Setup files (for you only, no admin rights). They aren't code-signed, so Windows may warn the first time. Close Nothing Browser 2.0 first: 3.0 replaces it and keeps your tabs, bookmarks,
-history and sign-ins. The look starts fresh; your old settings stay beside the new ones as `settings-2.0.json`.
+Close the browser, then run `Nothing-Browser-Setup-1.0.exe` (for you only, no admin rights). It isn't code-signed, so Windows may warn the first time.
+It replaces any Nothing Browser installed before, whatever its number, and keeps your tabs, bookmarks, history, sign-ins and settings.
 
-**Portable:** put an exe in a folder of its own with a folder called `Data` beside it. Everything then stays in there.
+**Portable:** put the exe in a folder of its own with a folder called `Data` beside it. Everything then stays in there.
 
 ## Good to know
 - Search suggestions send what you type to your search engine. Never in private windows. They can be turned off.
-- Screen readers can read websites, but not yet the browsers' own buttons and menus.
+- Screen readers can read websites, but not yet the browser's own buttons and menus.
 - No sync between computers.
-- Files: `%APPDATA%\NothingBrowser` and `%APPDATA%\SomethingBrowser`; cache and sign-ins in the same names under `%LOCALAPPDATA%`.
+- Files: `%APPDATA%\NothingBrowser`; cache and sign-ins under the same name in `%LOCALAPPDATA%`.
+
+## Measured
+Windows 11, Radeon RX 7600. Short test runs next to a moving wallpaper, on a 75 Hz screen: window drawn 117 to 225 ms after the start, a new picture every 13.4 ms while menus and
+panels move, 1 to 5 ms to draw one, the app itself 24 to 33 MB. The web engine needs 180 to 500 MB on top, depending on the page.
 
 ## Build from source
-`build.bat nothing` or `build.bat something` (needs Rust). `src\ui\nothing` and `src\ui\something` are the two interfaces, everything else is shared.
+`build.bat nothing` in the source (needs Rust). The source also contains Something Browser, which shares the engine room: `src\ui\nothing` and `src\ui\something` are the two interfaces.
 `cargo test` runs an interface without a window: every setting, every command, and thousands of random clicks.
+
+## Pictures
+
+![Start page list](docs/02-start-page-list.jpg)
+
+![Start page orbit](docs/03-start-page-orbit.jpg)
+
+![Start page halves](docs/04-start-page-halves.jpg)
+
+![Start page board](docs/05-start-page-board.jpg)
+
+![Settings](docs/06-settings.jpg)
+
+![Look settings](docs/07-look-settings.jpg)
+
+![Spine settings](docs/08-spine-settings.jpg)
+
+![Menu](docs/11-menu.jpg)
+
+![Menu tiles](docs/12-menu-tiles.jpg)
+
+![Orange](docs/14-orange.jpg)
+
+![White](docs/15-white.jpg)
 
 ## Licence
 
@@ -135,7 +141,7 @@ MIT, see `LICENSE.txt`. Other people's work in it is listed in `THIRD-PARTY.txt`
 
 ## The family
 
-[Wothing OS](https://github.com/Mon4rch-os/Wothing-OS) · [Nothing Explorer](https://github.com/Mon4rch-os/Nothing-Explorer) · [Nothing Terminal](https://github.com/Mon4rch-os/Nothing-Terminal) · [Nothing Text](https://github.com/Mon4rch-os/Nothing-Text) · [DotBar](https://github.com/Mon4rch-os/Dot-Bar)
+[Wothing OS](https://github.com/Mon4rch-os/Wothing-OS) · [Hearth](https://github.com/Mon4rch-os/Hearth) · [Nothing Explorer](https://github.com/Mon4rch-os/Nothing-Explorer) · [Nothing Terminal](https://github.com/Mon4rch-os/Nothing-Terminal) · [Nothing Text](https://github.com/Mon4rch-os/Nothing-Text) · [DotBar](https://github.com/Mon4rch-os/Dot-Bar)
 
 Website: https://mon4rch-os.github.io/
 

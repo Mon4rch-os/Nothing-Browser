@@ -11,7 +11,7 @@ mod common; mod field; mod menu; mod omni; mod panels; mod rows; mod sfx; mod si
 #[cfg_attr(feature = "nothing", path = "nothing/overview.rs")] #[cfg_attr(not(feature = "nothing"), path = "something/overview.rs")] mod overview;
 #[cfg_attr(feature = "nothing", path = "nothing/plate.rs")] #[cfg_attr(not(feature = "nothing"), path = "something/plate.rs")] mod plate;
 #[cfg_attr(feature = "nothing", path = "nothing/sheet.rs")] #[cfg_attr(not(feature = "nothing"), path = "something/sheet.rs")] mod sheet;
-#[cfg(feature = "nothing")] #[path = "nothing/dots.rs"] pub mod dots; #[cfg(feature = "nothing")] #[path = "nothing/family.rs"] mod family; #[cfg(feature = "nothing")] #[path = "nothing/glyph.rs"] mod glyph;
+#[cfg(feature = "nothing")] #[path = "nothing/dots.rs"] pub mod dots; #[cfg(feature = "nothing")] #[path = "nothing/bar.rs"] mod bar; #[cfg(feature = "nothing")] #[path = "nothing/faces.rs"] mod faces; #[cfg(feature = "nothing")] #[path = "nothing/family.rs"] mod family; #[cfg(feature = "nothing")] #[path = "nothing/glyph.rs"] mod glyph;
 #[cfg_attr(feature = "nothing", path = "nothing/schema.rs")] #[cfg_attr(not(feature = "nothing"), path = "something/schema.rs")] pub mod schema;
 #[cfg(test)] mod tests; #[cfg(all(test, feature = "nothing"))] #[path = "nothing/tests.rs"] mod tests_own;
 pub use anim::id;
@@ -64,7 +64,7 @@ pub struct Ui {
     pub fields: HashMap<u64, field::Field>, pub focus: Option<u64>, pub page_focus: bool, pub active_win: bool,
     pub scroll: HashMap<u64, (f32, f32, f32)>,
     // what the browser knows
-    pub booted: bool, pub version: String, pub engine: String, pub private: bool, file: String,
+    pub booted: bool, pub gone: bool, pub version: String, pub engine: String, pub private: bool, file: String,
     pub tabs: Vec<Tab>, pub active: String, pub closed: Vec<tabs::Closed>, pub spaces: Vec<tabs::Space>, pub space: String, pub groups: Vec<tabs::Group>, pub picked: HashSet<String>, pub shapes: HashMap<String, (bool, f32)>,
     pub marks: Vec<tabs::Mark>, pub history: Vec<tabs::Past>, pub downloads: Vec<tabs::Down>, pub exts: Vec<tabs::Ext>, pub sites: Value, pub notes: Value, pub dotbar: Value, pub mac: Value,
     pub win_max: bool, pub win_full: bool, pub page_full: bool, pub on_top: bool, pub edge: String, last_folder: String,
@@ -73,7 +73,7 @@ pub struct Ui {
     // what is open
     pub menu: Option<menu::Menu>, pub omni: omni::Omni, pub sheet: Option<rows::Sheet>, pub pop: Option<panels::Pop>, pub bx: Option<panels::Box_>, pub over: bool, pub find: site::Find, pub toast: Option<Toast>,
     pub hover_tabs: bool, pub hover_bar: bool, pub card: chrome::Card, pub gesture: Option<(Vec<(f32, f32)>, String)>, pub recording: Option<String>, pub trail_at: (f32, f32), pub import_at: (f32, f32), pub green_at: (f32, f32), closing: bool, paste_new: bool,
-    pub zen: zen::Zen, pub weather: sky::Weather, pub month_at: i32, pub timer: (f64, f64), pub shut_folders: HashSet<String>, pub bar_runs: Vec<Act>, bar_last: String, pub home_at: f64, pub lead: f32,
+    pub wall_on: Option<bool>, pub zen: zen::Zen, pub weather: sky::Weather, pub month_at: i32, pub timer: (f64, f64), pub shut_folders: HashSet<String>, pub bar_runs: Vec<Act>, bar_last: String, pub home_at: f64, pub lead: f32,
     last: HashMap<&'static str, String>, prog: f64, pub jobs: (std::sync::mpsc::Sender<Job>, std::sync::mpsc::Receiver<Job>), last_frame: f64, pub stay: Option<String>, was_night: Option<(bool, bool)>, pub geo: chrome::Geo, pub own: kit::Own, pub geo_page: R, pub geo_chip: Option<(&'static str, usize, f32, f32)>, pub geo_mark: Option<(String, f32)>, pub mark_spots: Vec<(String, String, R)>,
 }
 /// Work done on another thread, on its way back.
@@ -107,10 +107,10 @@ impl Ui {
         Ok(Ui {
             g: G::new()?, s: Set { m: defaults().clone() }, z: Pal::default(), a: Springs::default(), wnd: 0, w: 1000.0, h: 700.0, dpi: 1.0, px: (1000.0, 700.0), out: vec![], now: 0.0, timers: vec![], wake: None, dirty: [true; 3], layer: 0, live: [false; 3], chip: None, hits: Default::default(), panes: vec![], real_glass: false,
             mouse: (-1.0, -1.0), inside: false, hot: 0, down: 0, down_btn: 0, last_click: (0.0, 0), mods: Mods::default(), drag: None, eat: false, tip_at: 0.0, tip_id: 0, mute_char: false, fields: HashMap::new(), focus: None, page_focus: false, active_win: true, scroll: HashMap::new(),
-            booted: false, version: crate::util::VERSION.into(), engine: String::new(), private: false, file: String::new(), tabs: vec![], active: String::new(), closed: vec![], spaces: vec![], space: String::new(), groups: vec![], picked: HashSet::new(), shapes: HashMap::new(), marks: vec![], history: vec![], downloads: vec![], exts: vec![], sites: json!({}), notes: json!({}), dotbar: Value::Null, mac: Value::Null,
+            booted: false, gone: false, version: crate::util::VERSION.into(), engine: String::new(), private: false, file: String::new(), tabs: vec![], active: String::new(), closed: vec![], spaces: vec![], space: String::new(), groups: vec![], picked: HashSet::new(), shapes: HashMap::new(), marks: vec![], history: vec![], downloads: vec![], exts: vec![], sites: json!({}), notes: json!({}), dotbar: Value::Null, mac: Value::Null,
             win_max: false, win_full: false, page_full: false, on_top: false, edge: String::new(), last_folder: String::new(), ext_busy: String::new(), ext_asks: vec![], pop_of: None, pop_left: (String::new(), -1e9), perms: vec![], talks: vec![], site_info: Value::Null,
             menu: None, omni: Default::default(), sheet: None, pop: None, bx: None, over: false, find: Default::default(), toast: None, hover_tabs: false, hover_bar: false, card: Default::default(), gesture: None, recording: None, trail_at: (0.0, 0.0), import_at: (0.0, 0.0), green_at: (20.0, 40.0), closing: false, paste_new: false,
-            zen: Default::default(), weather: Default::default(), month_at: 0, timer: (0.0, 0.0), shut_folders: HashSet::new(), bar_runs: vec![], bar_last: String::new(), home_at: 0.0, lead: 0.0, last: HashMap::new(), prog: -2.0, jobs: std::sync::mpsc::channel(), last_frame: 0.0, stay: None, was_night: None, geo: Default::default(), own: Default::default(), geo_page: R::default(), geo_chip: None, geo_mark: None, mark_spots: vec![],
+            wall_on: None, zen: Default::default(), weather: Default::default(), month_at: 0, timer: (0.0, 0.0), shut_folders: HashSet::new(), bar_runs: vec![], bar_last: String::new(), home_at: 0.0, lead: 0.0, last: HashMap::new(), prog: -2.0, jobs: std::sync::mpsc::channel(), last_frame: 0.0, stay: None, was_night: None, geo: Default::default(), own: Default::default(), geo_page: R::default(), geo_chip: None, geo_mark: None, mark_spots: vec![],
         })
     }
     pub fn send(&mut self, t: &str, mut v: Value) { if self.takes(t, &v) { return; } if !v.is_object() { v = json!({}); } v["t"] = t.into(); self.out.push(v); }
@@ -191,7 +191,7 @@ impl Ui {
     fn set_hot(&mut self, h: u64) {
         if h == self.hot { return; } self.hot = h; self.redraw();
         self.tip_id = 0; self.never("tip"); let tip = self.find_hit(self.mouse.0, self.mouse.1).filter(|x| !x.tip.is_empty()).map(|x| x.id);
-        if let Some(i) = tip { self.later("tip", 650.0, move |u| if u.hot == i && u.down == 0 && u.menu.is_none() { u.tip_id = i; u.tip_at = u.now; }); }
+        if let Some(i) = tip.filter(|_| !crate::util::NOTHING || self.s.b("tips")) { let d = if crate::util::NOTHING { self.s.n("tipAfter") as f64 } else { 650.0 }; self.later("tip", d, move |u| if u.hot == i && u.down == 0 && u.menu.is_none() { u.tip_id = i; u.tip_at = u.now; }); }
     }
     pub fn cursor(&self) -> Cur { if self.drag.is_some() { return self.find_id(self.down).map(|h| h.cur).unwrap_or_default(); } self.find_hit(self.mouse.0, self.mouse.1).map(|h| h.cur).unwrap_or_default() }
     fn find_id(&self, i: u64) -> Option<&Hit> { self.hits[OVER].iter().chain(self.hits[BASE].iter()).find(|h| h.id == i) }
@@ -289,11 +289,12 @@ impl Ui {
     pub fn save_settings(&mut self) { self.later("save-settings", 250.0, |u| { let v = Value::Object(u.s.m.clone()); u.send("save", json!({"file":"settings","data":v})); }); }
     pub fn apply(&mut self, k: &str) {
         self.look(); if k.is_empty() || k == "uiScale" { self.fit(); } self.layout();
-        const PAGE: &[&str] = &["scheme", "scrollbars", "pageFilter", "pageCss", "tracking", "passwords", "autofill", "downloadDir", "askDownload", "menus", "clearOnExit", "pageZoom", "theme", "customBg", "customInk", "followDotbar", "followWothing", "glass", "tint", "pageAlpha", "idleAlpha", "zen", "pageFont", "minFont", "scrollColor", "macCalm", "macColor", "pCamera", "pMic", "pPlace", "pNotify", "pClip", "pFiles", "pMidi", "scrollW", "selColor", "filterWhen", "nightFrom", "nightTo", "siteCss", "gest", "wallColor", "dayNight", "dayTheme", "nightTheme"];
+        const PAGE: &[&str] = &["scheme", "scrollbars", "pageFilter", "pageCss", "tracking", "passwords", "autofill", "downloadDir", "askDownload", "menus", "clearOnExit", "pageZoom", "theme", "customBg", "customInk", "followDotbar", "followWothing", "glass", "tint", "pageAlpha", "idleAlpha", "zen", "pageFont", "minFont", "scrollColor", "macCalm", "macColor", "pCamera", "pMic", "pPlace", "pNotify", "pClip", "pFiles", "pMidi", "scrollW", "selColor", "filterWhen", "nightFrom", "nightTo", "siteCss", "gest", "videoSolid", "videoFull", "wallColor", "dayNight", "dayTheme", "nightTheme"];
         if k.is_empty() || PAGE.contains(&k) { self.send_prefs(); }
         if k.is_empty() || k.starts_with("zen") || ["fluid", "motion", "speed", "glass", "tint", "theme", "customBg", "customInk", "followDotbar", "followWothing", "macColor", "macCalm", "wallColor", "dayNight", "dayTheme", "nightTheme"].contains(&k) { self.send_zen(k.is_empty() || k == "zenLevel"); }
         if k.is_empty() || k == "keys" { let l: Vec<String> = self.key_table().into_keys().collect(); self.send_new("keys", json!({"list": l})); }
         if matches!(k, "city" | "unit" | "weather" | "weatherIcon") { self.load_weather(true); }
+        if matches!(k, "wallPlay" | "wallFull") { self.wall_soon(); }
         if k == "keepHistory" && !self.s.b(k) { self.history.clear(); self.save_history(); }
         if k == "historyDays" { self.trim_history(); }
         if k == "wallColor" && self.s.s(k) != "off" { self.send("wall", json!({})); }
@@ -315,7 +316,7 @@ impl Ui {
         let perms: serde_json::Map<String, Value> = panels::KINDS.iter().filter(|k| s.s(k.1) == "block").map(|k| (k.0.to_string(), json!("block"))).collect();
         let nojs: Vec<&String> = self.sites.as_object().map(|o| o.iter().filter(|(_, v)| v.get("nojs").is_some()).map(|(k, _)| k).collect()).unwrap_or_default();
         let site_css: Vec<Value> = s.list("siteCss").into_iter().filter(|x| !sv(x, "site").is_empty() && !sv(x, "css").is_empty()).collect();
-        let v = json!({"zen":s.b("zen"),"glass":self.glass_now(),"perms":perms,"nojs":nojs,"tint":self.glass_tint(),"pageAlpha":s.n("pageAlpha")/100.0,"idleAlpha":s.n("idleAlpha")/100.0,"scheme": if s.s("scheme") == "theme" { if z.dark { "dark" } else { "light" } } else { s.s("scheme") },"tracking":s.s("tracking"),"passwords":s.b("passwords"),"autofill":s.b("autofill"),"dir":s.s("downloadDir"),"ask":s.b("askDownload"),"menus":s.b("menus"),"clearOnExit":s.b("clearOnExit"),"bg":z.bg.to_hex(),"dark":z.dark,"gest":s.b("gest"),"wall":s.s("wallColor") != "off","siteCss":site_css,"css":css.join("\n"),"zoom":s.n("pageZoom")/100.0});
+        let v = json!({"zen":s.b("zen"),"glass":self.glass_now(),"perms":perms,"nojs":nojs,"tint":self.glass_tint(),"pageAlpha":s.n("pageAlpha")/100.0,"idleAlpha":s.n("idleAlpha")/100.0,"scheme": if s.s("scheme") == "theme" { if z.dark { "dark" } else { "light" } } else { s.s("scheme") },"tracking":s.s("tracking"),"passwords":s.b("passwords"),"autofill":s.b("autofill"),"dir":s.s("downloadDir"),"ask":s.b("askDownload"),"menus":s.b("menus"),"clearOnExit":s.b("clearOnExit"),"bg":z.bg.to_hex(),"dark":z.dark,"gest":s.b("gest"),"wall":s.s("wallColor") != "off","film":s.s("videoSolid"),"filmFull":s.b("videoFull"),"siteCss":site_css,"css":css.join("\n"),"zoom":s.n("pageZoom")/100.0});
         self.send_new("prefs", v);
     }
     /// Wear a look: options that shape how things look, everything else stays as it is.
@@ -323,6 +324,8 @@ impl Ui {
     pub fn flip_theme(&mut self) { let t = self.theme_now(); self.s.put("scheme", json!("theme")); self.set("theme", json!(t.pair)); }
     pub fn toast(&mut self, text: impl Into<String>, icon: &str) { if self.s.b("messages") { let t = self.s.n("sayTime") as f64 * 1000.0; self.toast_(text.into(), icon, None, t); } }
     pub fn toast_do(&mut self, text: impl Into<String>, icon: &str, label: &str, f: impl Fn(&mut Ui) + 'static) { self.toast_(text.into(), icon, Some((label.into(), act(f))), 5200.0); }
+    /// What Wallpaper Engine should do right now. A little late on purpose, so a gap between two videos doesn't show.
+    pub fn wall_soon(&mut self) { self.later("wall", 700.0, |u| { let play = u.tabs.iter().any(|t| t.audio && !t.muted); let p = play && u.s.s("wallPlay") == "pause" || u.page_full && u.s.s("wallFull") == "pause"; let m = play && u.s.s("wallPlay") == "mute"; if p || m || u.last.contains_key("wallHold") { u.send_new("wallHold", json!({"pause":p,"mute":m})); } }); }
     /// Something the person has to know, even with messages turned off.
     pub fn notice(&mut self, text: impl Into<String>) { self.toast_(text.into(), "info", None, 4200.0); }
     fn toast_(&mut self, text: String, icon: &str, a: Option<(String, Act)>, ms: f64) { self.signal(icon); let (n, at) = (self.now, self.toast.as_ref().filter(|t| t.until > self.now).map(|t| t.at).unwrap_or(self.now)); self.toast = Some(Toast { text, icon: icon.into(), act: a, until: n + ms, at }); self.later("toast", ms, |_| {}); self.later("toast-gone", ms + 700.0, |u| if u.toast.as_ref().is_some_and(|t| t.until <= u.now) { u.toast = None; }); self.redraw(); }

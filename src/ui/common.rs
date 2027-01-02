@@ -25,8 +25,20 @@ pub fn pages() -> Vec<Opt> { vec![
             head("Reader"),
             seg("readFont", "serif", "Font", "", &[("serif", "Serif"), ("sans", "Sans"), ("mono", "Mono"), ("ui", "Interface")]), rng("readSize", 19.0, "Text size", "", 13.0, 34.0, 1.0, "px"), rng("readWidth", 680.0, "Width", "", 420.0, 1100.0, 20.0, "px"), rng("readLine", 1.65, "Line height", "", 1.2, 2.4, 0.05, ""), seg("readTheme", "match", "Paper", "", &[("match", "Match"), ("light", "White"), ("paper", "Cream"), ("dark", "Black")]),
             head("Engine (after a restart)"),
-            seg("memory", "balanced", "Memory", "Balanced lets pages of one site share a process. Least also gives up a little speed", &[("speed", "Fastest"), ("balanced", "Balanced"), ("least", "Least")]), tog("smooth", true, "Smooth scrolling", ""), tog("gpu", true, "Use the graphics card", "Turn off only if pages flicker or stay black"), seg("autoplay", "auto", "Videos start by themselves", "", &[("allow", "Always"), ("auto", "Automatic"), ("block", "Never")]), txt("proxy", "Proxy", "", "host:port"),
+            seg("memory", "balanced", "Memory", "Balanced shares processes and loads videos less far ahead. Least does more of both", &[("speed", "Fastest"), ("balanced", "Balanced"), ("least", "Least")]), tog("smooth", true, "Smooth scrolling", ""), tog("gpu", true, "Use the graphics card", "Turn off only if pages flicker or stay black"), seg("autoplay", "auto", "Videos start by themselves", "", &[("allow", "Always"), ("auto", "Automatic"), ("block", "Never")]), txt("proxy", "Proxy", "", "host:port"),
             mk("_restart", Ty::Button("Restart", "restart"), Value::Null, "Restart the browser", "Your tabs come back"),
+] }
+/// Videos, and the wallpaper that moves behind them.
+pub fn film() -> Vec<Opt> { vec![
+            seg("videoSolid", "video", "Videos stay solid", "Your wallpaper no longer plays through them", &[("video", "Only the video"), ("page", "The whole page"), ("off", "See-through")]).when(|s| s.s("glass") != "off"),
+            tog("videoFull", true, "Nothing behind full screen", "Glass is switched off while a video fills the screen").when(|s| s.s("glass") != "off"),
+            head("Wallpaper Engine"),
+            own("_wall", "wall", Value::Null, "Wallpaper Engine", ""),
+            seg("wallPlay", "run", "While something plays here", "The wallpaper goes on by itself afterwards", &[("run", "Keeps moving"), ("mute", "Goes quiet"), ("pause", "Stands still")]),
+            seg("wallFull", "run", "While a video fills the screen", "Standing still leaves the graphics card to the video", &[("run", "Keeps moving"), ("pause", "Stands still")]),
+            seg("videoRead", "auto", "Who reads videos", "A moving wallpaper keeps the graphics card's video reader busy. Automatic then uses the processor instead. After a restart", &[("auto", "Automatic"), ("gpu", "Graphics card"), ("cpu", "Processor")]),
+            seg("videoPath", "auto", "Way to the screen", "Videos with a plane of their own can flicker over a moving wallpaper. Automatic avoids that where Wallpaper Engine is used. After a restart", &[("auto", "Automatic"), ("normal", "Own plane"), ("plain", "With the page")]),
+            mk("_restart2", Ty::Button("Restart", "restart"), Value::Null, "Restart the browser", "Your tabs come back"),
 ] }
 pub fn zen() -> Vec<Opt> { vec![
             tog("zen", true, "See-through websites", "Takes away site backgrounds so the glass shows through"),

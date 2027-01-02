@@ -163,7 +163,7 @@ impl App {
     pub fn hello(self: &Rc<Self>) {
         let (at, db) = if util::NOTHING { util::dotbar() } else { (0, Value::Null) }; self.dotbar_at.set(at); let look = if util::NOTHING { util::wothing() } else { crate::mac::look() }; *self.mac_look.borrow_mut() = look.clone(); let l = util::load; let data = if self.file.is_empty() { Value::Null } else { l(&self.file) };
         // the first start of a new generation keeps a copy of the settings as they were
-        let set = l("settings"); if set.get("v").and_then(|v| v.as_i64()).is_some_and(|v| v < util::SCHEMA) { let old = if set["v"].as_i64() < Some(20) { "settings-1.4" } else if set["v"].as_i64() >= Some(30) { "settings-3.0" } else { "settings-2.0" }; if !util::exists(old) { util::save(old, &set.to_string()); } }
+        let set = l("settings"); if set.get("v").and_then(|v| v.as_i64()).is_some_and(|v| v < util::SCHEMA) { let old = if set["v"].as_i64() < Some(20) { "settings-1.4" } else if set["v"].as_i64() >= Some(32) { "settings-3.2" } else if set["v"].as_i64() >= Some(30) { "settings-3.0" } else { "settings-2.0" }; if !util::exists(old) { util::save(old, &set.to_string()); } }
         self.say(json!({"t":"init","version":util::VERSION,"engine":"","settings":set,"data":data,"seed":self.seed.take(),"bookmarks":l("bookmarks"),"sites":l("sites"),"downloads":l("downloads"),"notes":l("notes"),"history":l("history"),"dotbar":db,"mac":look,"private":self.private,"file":self.file,"urls":self.urls.take()}));
         self.say(json!({"t":"max","on":unsafe { IsZoomed(self.hwnd) }.as_bool()}));
         self.pump();

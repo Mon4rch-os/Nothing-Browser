@@ -173,7 +173,7 @@ pub fn schema() -> &'static [Sec] {
             sel("sound", "none", "Sounds", "Small ones, made on the spot", &[("none", "None"), ("tick", "Tick"), ("wood", "Wood"), ("glass", "Glass"), ("bit", "8-bit")]), rng("soundVol", 40.0, "Volume", "", 5.0, 100.0, 1.0, "%").when(|s| s.s("sound") != "none"),
             tog("soundTabs", true, "Tabs opening and closing", "").when(|s| s.s("sound") != "none"), tog("soundTaps", true, "Buttons and switches", "").when(|s| s.s("sound") != "none"), tog("soundDone", true, "Finished downloads", "").when(|s| s.s("sound") != "none"),
         ] },
-        Sec { id: "pages", name: "Web Pages", icon: "globe", color: 0x0A84FF, items: common::pages() },
+        Sec { id: "pages", name: "Web Pages", icon: "globe", color: 0x0A84FF, items: { let mut l = common::pages(); l.push(head("Videos")); l.extend(common::film()); l } },
         Sec { id: "privacy", name: "Privacy", icon: "hand", color: 0x0A84FF, items: common::privacy() },
         Sec { id: "mac", name: "WacOS", icon: "window", color: 0x8E8E93, items: vec![
             own("_mac", "mac", Value::Null, "WacOS", "A Mac-style desktop for Windows"),

@@ -148,7 +148,7 @@ impl Ui {
         let Some(n) = self.at(i) else { return };
         if !rest {
             if !t.url.is_empty() && !t.private && !moved { self.closed.push(Closed { url: t.url.clone(), title: t.title.clone(), icon: t.icon.clone(), i: n, pinned: t.pinned, fav: t.fav, space: t.space.clone(), home: t.home.clone(), group: t.group.clone(), tabs: vec![] }); if self.closed.len() > 30 { self.closed.remove(0); } }
-            self.tabs.remove(n); self.sfx("close");
+            self.tabs.remove(n); self.wall_soon(); self.sfx("close");
         }
         self.picked.remove(i); let was_active = self.active == i;
         if rest { let fresh = format!("t{}", uid()); let x = &mut self.tabs[n]; x.live = false; x.loading = false; x.asleep = false; x.audio = false; x.back = false; x.fwd = false; x.thumb = false; if let Some(h) = &x.home { x.url = h.clone(); } x.id = fresh.clone(); if was_active { self.active = String::new(); } }
@@ -317,8 +317,10 @@ impl Ui {
             "closeReq" => self.close_tab(&i),
             "open" => { let u = sv(m, "url").to_string(); if self.at_home() && self.tabs.len() == 1 { self.go_url(&u); } else { let t = self.make_tab(); self.new_tab_(&u, false, t, true); } }
             "max" => { self.win_max = bv(m, "on"); }
-            "full" => { self.win_full = bv(m, "on"); self.page_full = bv(m, "page"); self.layout(); }
+            "full" => { self.win_full = bv(m, "on"); self.page_full = bv(m, "page"); self.layout(); self.wall_soon(); }
+            "wallState" => { self.wall_on = Some(bv(m, "on")); }
             "active" => { self.active_win = bv(m, "on"); if !self.active_win { self.close_menu(None); } }
+            "engineGone" => { if self.gone { return; } self.gone = true; if bv(m, "soon") || self.private { self.toast_do("The web engine stopped", "warn", "Restart", |u| u.do_button("restart", R::default())); } else { self.do_button("restart", R::default()); } }
             "crash" => if self.tab(&i).is_some() { self.toast_do("This page crashed", "warn", "Reload", move |u| u.send("reload", json!({"id":i}))); },
             "stuck" => { let n = self.now; if let Some(t) = self.tab_mut(&i).filter(|t| n - t.stuck > 20_000.0) { t.stuck = n; self.toast_do("This page stopped answering", "warn", "Start again", move |u| { let Some(t) = u.tab(&i).cloned() else { return }; u.send("close", json!({"id":t.id})); let f = format!("t{}", uid()); let was = u.active == t.id; if let Some(x) = u.tab_mut(&t.id) { x.id = f.clone(); x.live = false; } if was { u.active = f.clone(); } u.load(&f, &t.url); if was { u.show_page("none", 1); } }); } }
             "mem" => { self.got_mem(&m["data"]); }
@@ -375,9 +377,9 @@ impl Ui {
     fn on_tab(&mut self, i: &str, m: &Value) {
         let Some(n) = self.at(i) else { if m.get("loading") == Some(&json!(false)) { self.send("close", json!({"id":i})); } return }; let act = self.active == i; let t = &mut self.tabs[n]; let was = t.loading; let old_icon = t.icon.is_some();
         if let Some(x) = m.get("title").and_then(|x| x.as_str()) { t.title = x.into(); } if let Some(x) = m.get("icon") { t.icon = x.as_str().map(String::from); }
-        for (k, f) in [("loading", &mut t.loading as &mut bool), ("back", &mut t.back), ("fwd", &mut t.fwd), ("audio", &mut t.audio), ("muted", &mut t.muted)] { if let Some(x) = m.get(k).and_then(|x| x.as_bool()) { *f = x; } }
+        for (k, f) in [("loading", &mut t.loading as &mut bool), ("back", &mut t.back), ("fwd", &mut t.fwd), ("audio", &mut t.audio), ("muted", &mut t.muted)] { if let Some(x) = m.get(k).and_then(|x| x.as_bool()) { *f = x; } } let heard = m.get("audio").is_some() || m.get("muted").is_some();
         let u = sv(m, "url"); if !u.is_empty() && u != "about:blank" { t.url = u.into(); } if let Some(z) = m.get("zoom").and_then(|z| z.as_f64()) { t.zoom = (z * 100.0).round() as f32; }
-        let (url, title, now) = (t.url.clone(), t.title.clone(), t.loading); if now && !was { t.can_read = false; t.reading = false; }
+        let (url, title, now) = (t.url.clone(), t.title.clone(), t.loading); if heard { self.wall_soon(); } let t = &mut self.tabs[n]; if now && !was { t.can_read = false; t.reading = false; }
         if now && !was { let l: Vec<Value> = self.perms.iter().filter(|a| sv(a, "id") == i).cloned().collect(); self.perms.retain(|a| sv(a, "id") != i); for a in l { self.send("permPick", json!({"token":a["token"],"ok":false,"keep":false})); } }
         if !u.is_empty() { if let Some(z) = self.site_zoom(&url) { if self.tabs[n].zoom != z { self.tabs[n].zoom = z; self.send("zoom", json!({"id":i,"f":z/100.0})); } } }
         if was && m.get("loading") == Some(&json!(false)) { self.remember(&url, &title, false); if !act { self.tabs[n].unread = true; } else { self.look_readable(i); } self.read_colour(i); }

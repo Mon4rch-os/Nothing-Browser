@@ -1,7 +1,7 @@
 //! What only this browser has: the spine, the plate, the board and the display.
 use super::*; use super::tests::{file, Rig, QUICK};
 fn wx() -> Value { json!({"t":"got","tag":"weather","body":"{\"current\":{\"temperature_2m\":41,\"weather_code\":2,\"is_day\":1},\"daily\":{\"temperature_2m_max\":[47,52],\"temperature_2m_min\":[30,33]}}"}) }
-fn with(v: Value) -> Value { let mut b = json!({"v":32,"city":"{\"name\":\"London\",\"lat\":51.5,\"lon\":-0.12}","unit":"F","suggestWeb":false}); for (k, x) in v.as_object().unwrap() { b[k] = x.clone(); } b }
+fn with(v: Value) -> Value { let mut b = json!({"v":32,"homeStyle":"board","city":"{\"name\":\"London\",\"lat\":51.5,\"lon\":-0.12}","unit":"F","suggestWeb":false}); for (k, x) in v.as_object().unwrap() { b[k] = x.clone(); } b }
 fn bar() -> Value { json!({"theme":{"id":"Dark","dark":true,"accent":"#D71921","panel":"#121212","pill":"#202020","card":"#1E1E1E","text":"#F3F3F3"},"set":{"round":1.0,"icons":"Glyph","speed":1.0,"anim":true,"clock":"HH:mm","grid":true,"photo":""},"weather":{"city":"London","lat":51.5,"lon":-0.12,"unit":"F"}}) }
 
 fn mates(u: &mut Ui) { let m = |id: &str, name: &str, opens: &[&str]| crate::family::Mate { id: id.into(), name: name.into(), exe: format!("C:\\Apps\\{name}\\{name}.exe"), opens: opens.iter().map(|x| x.to_string()).collect(), ..Default::default() }; u.own.mates = vec![crate::family::Mate { folder: "\"{path}\"".into(), ..m("files", "Nothing Files", &[]) }, m("terminal", "Nothing Terminal", &[]), crate::family::Mate { file: "\"{path}\"".into(), ..m("text", "Nothing Text", &[".txt", ".md"]) }, m("dotbar", "DotBar", &[]), m("paint", "Nothing Paint", &[])]; }
@@ -12,13 +12,18 @@ fn the_family_is_reachable() { let mut r = Rig::new(with(json!({})), 1100.0, 720
 #[test]
 fn pictures() {
     if std::env::var("SHOTS").unwrap_or_default().is_empty() { return; } let k = 2.0; let only = std::env::var("ONLY").unwrap_or_default(); QUICK.set(true); let want = |n: &str| only.is_empty() || only.split(',').any(|o| n.starts_with(o)); let rig = |s: Value| { let mut r = Rig::new(s, 1280.0, 800.0, k); if std::env::var_os("LOUD").is_some() { mates(&mut r.u); } for t in r.u.tabs.iter_mut() { t.loading = false; } r.on(wx()); r };
+    if want("face") { for f in ["poster", "list", "orbit", "split", "blank"] { if !want(&format!("face-{f}")) && only != "face" { continue; } let mut r = rig(with(json!({"homeStyle":f}))); r.u.new_tab("", false); r.wait(1500.0); r.shot(&format!("face-{f}")); if let Some((x, y)) = r.centre(id(("face-site", 1usize))) { r.u.mouse_move(x, y); r.wait(500.0); r.shot(&format!("face-{f}-on")); } } }
+    if want("bar") { for (n, v) in [("top", json!({"tabsEdge":"top"})), ("names", json!({"tabsEdge":"top","barTabs":"names"})), ("low", json!({"tabsEdge":"bottom","barTabs":"icons","barAt":"mid","spineBack":"pill","barWin":"left"})), ("poster", json!({"tabsEdge":"top","homeStyle":"poster"}))] { let mut r = rig(with(v)); if n == "poster" { r.u.new_tab("", false); r.wait(1500.0); } r.shot(&format!("bar-{n}")); if n == "top" { r.click(id("bar-index")); r.shot("bar-index"); } } }
+    if want("mclear") { let mut r = rig(with(json!({"menuAlpha":40,"tint":0,"theme":"black"}))); r.u.main_menu(None); r.settle(); r.shot("mclear"); }
+    if want("mstyle") { for st in ["deck", "plain", "index", "tiles"] { let mut r = rig(with(json!({"menuStyle":st}))); r.u.mouse_move(400.0, 200.0); r.u.page_menu(&json!({"x":400,"y":200,"token":1,"about":{},"items":[{"name":"back","label":"Back","on":true,"id":1},{"name":"forward","label":"Forward","on":false,"id":2},{"name":"reload","label":"Reload","on":true,"id":3,"key":"Ctrl+R"},{"sep":true},{"name":"saveAs","label":"Save As…","on":true,"id":4},{"name":"print","label":"Print…","on":true,"id":5}]})); r.wait(300.0); r.u.mouse_move(430.0, 230.0); r.wait(200.0); r.shot(&format!("mstyle-{st}")); r.key("Escape"); r.u.main_menu(None); r.wait(300.0); r.u.mouse_move(120.0, 90.0); r.wait(200.0); r.shot(&format!("mstyle-{st}-main")); } }
+    if want("all-set") { for (n, v) in [("", json!({})), ("-top", json!({"tabsEdge":"top","theme":"clay","homeStyle":"poster","segColor":"accent"})), ("-white", json!({"theme":"white","homeStyle":"list"}))] { let mut r = rig(with(v)); r.u.open_settings("", ""); r.settle(); r.shot(&format!("all-set{n}")); } let mut r = rig(with(json!({"tint":20,"radius":30}))); r.u.open_settings("", ""); r.settle(); r.click(id("set-changed")); r.shot("all-set-changed"); }
     if want("page") { let mut r = rig(with(json!({}))); r.shot("page"); r.u.hover_tabs = true; r.u.redraw(); r.settle(); r.shot("page-index"); }
     if want("home") { let mut r = rig(with(json!({}))); r.u.new_tab("", false); r.on(json!({"t":"mem","data":{"app":61,"all":684,"n":9,"ram":32600}})); r.wait(1100.0); r.shot("home"); }
     if want("mine") { let mut r = rig(file("settings")); r.shot("mine"); r.u.new_tab("", false); r.wait(1100.0); r.shot("mine-home"); }
     if want("type") { let mut r = rig(with(json!({}))); r.key("Ctrl+L"); r.wait(500.0); r.shot("type0"); r.type_("mod"); r.wait(500.0); r.shot("type"); r.key("Escape"); r.u.open_address(Some(""), true); r.wait(400.0); r.shot("type-new"); r.type_("how tall is a red panda"); r.wait(400.0); r.shot("type-long"); }
     if want("menu") { let mut r = rig(with(json!({}))); r.u.hover_tabs = true; r.u.redraw(); r.settle(); let i = r.u.active.clone(); let (x, y) = r.centre(id(("row", &i))).unwrap(); r.click_at(x, y, 1); r.u.mouse_move(x + 60.0, y + 120.0); r.wait(400.0); r.shot("menu"); }
     if want("edit") { let mut r = rig(with(json!({}))); r.u.edit_home(true); r.wait(1100.0); r.shot("edit"); }
-    if want("more") { let mut l = vec![]; let (mut x, mut y, mut hh) = (0, 0, 0); for (k, _, s) in home::WIDGETS { for (w, h) in s.iter().take(1) { if x + w > 10 { x = 0; y += hh; hh = 0; } l.push(json!({"k":k,"x":x,"y":y,"w":w,"h":h})); x += w; hh = hh.max(*h); } } let mut r = Rig::new(with(json!({"widgets":l,"quotes":"Less, but better","countTo":"2027-06-01","countName":"summer","homeHint":false,"cell":92})), 1400.0, 1160.0, 1.5); r.on(wx()); r.u.new_tab("", false); r.on(json!({"t":"mem","data":{"app":61,"all":684,"n":9,"ram":32600}})); let d = local(ms_now()); let day = format!("{}-{:02}-{:02}", d.y, d.mo, d.d); r.u.notes["time"] = json!({"day":day,"sites":{"youtube.com":4210.0,"github.com":1980.0,"x.com":620.0,"wikipedia.org":240.0}}); r.wait(1200.0); r.shot("more"); }
+    if want("more") { let mut l = vec![]; let (mut x, mut y, mut hh) = (0, 0, 0); for (k, _, s) in home::WIDGETS { for (w, h) in s.iter().take(1) { if x + w > 10 { x = 0; y += hh; hh = 0; } l.push(json!({"k":k,"x":x,"y":y,"w":w,"h":h})); x += w; hh = hh.max(*h); } } let mut r = Rig::new(with(json!({"widgets":l,"quotes":"Less, but better","countTo":"2027-06-01","countName":"summer","homeHint":false,"cell":92})), 1400.0, 1500.0, 1.5); r.on(wx()); r.u.new_tab("", false); r.on(json!({"t":"mem","data":{"app":61,"all":684,"n":9,"ram":32600}})); let d = local(ms_now()); let day = format!("{}-{:02}-{:02}", d.y, d.mo, d.d); r.u.notes["time"] = json!({"day":day,"sites":{"youtube.com":4210.0,"github.com":1980.0,"x.com":620.0,"wikipedia.org":240.0}}); r.wait(1200.0); r.shot("more"); }
     if want("small") { let mut l = vec![]; let (mut x, mut y) = (0, 0); for (k, _, s) in home::WIDGETS { for (w, h) in s.iter().skip(1) { if *h > 1 && *w > 2 { continue; } if x + w > 12 { x = 0; y += 2; } l.push(json!({"k":k,"x":x,"y":y,"w":w,"h":h,"v":(if *k == "site" { json!({"url":"https://github.com/"}) } else { json!({}) })})); x += w; } } let mut r = Rig::new(with(json!({"widgets":l,"quotes":"Less, but better","countTo":"2027-06-01","countName":"summer","homeHint":false})), 1400.0, 1000.0, 1.5); r.on(wx()); r.u.new_tab("", false); r.on(json!({"t":"mem","data":{"app":61,"all":684,"n":9,"ram":32600}})); r.wait(1200.0); r.shot("small"); }
     if want("set") { let mut r = rig(with(json!({}))); r.on(json!({"t":"dotbar","data":bar()})); for s in schema() { if only != "set" && !only.is_empty() && !want(&format!("set-{}", s.id)) { continue; } r.u.open_settings(s.id, ""); r.settle(); r.shot(&format!("set-{}", s.id)); } }
     if want("lib") { let mut r = rig(with(json!({}))); for s in ["bookmarks", "history", "downloads", "exts"] { r.u.open_library(s); r.settle(); r.shot(&format!("lib-{s}")); } }
@@ -26,7 +31,7 @@ fn pictures() {
     if want("light") { let mut r = rig(with(json!({"theme":"white"}))); r.shot("light"); r.u.new_tab("", false); r.wait(1100.0); r.shot("light-home"); r.type_("git"); r.wait(400.0); r.shot("light-type"); r.key("Escape"); r.u.open_settings("glyph", ""); r.settle(); r.shot("light-set"); }
     if want("box") { let mut r = rig(with(json!({}))); r.u.open_clear(); r.settle(); r.shot("box-clear"); r.key("Escape"); r.u.ask_yes("Close 6 tabs?", "They come back the next time you open the browser.", "Close", true, |_| {}); r.settle(); r.shot("box-yes"); r.key("Escape"); let i = r.u.active.clone(); r.on(json!({"t":"perm","token":9,"id":i,"host":"meet.google.com","kind":2})); r.shot("box-perm"); }
     if want("pop") { let mut r = rig(with(json!({}))); let i = r.u.active.clone(); r.u.open_site(); r.settle(); r.on(json!({"t":"site","id":i,"cookies":12,"perms":[{"kind":4,"ok":true}]})); r.shot("pop-site"); }
-    if want("all") { let mut r = rig(with(json!({}))); r.u.open_over(); r.settle(); r.shot("all"); }
+    if want("all") { let mut r = rig(with(json!({}))); r.u.open_over(); r.wait(700.0); assert!(r.centre(id("over-new")).is_some()); r.shot("all"); }
     if want("say") { let mut r = rig(with(json!({}))); r.u.toast_do("aseprite-brushes.zip saved", "download", "Open", |_| {}); r.u.light_up(0); r.wait(330.0); r.shot("say"); }
     if want("find") { let mut r = rig(with(json!({}))); r.key("Ctrl+F"); r.type_("shaku"); r.on(json!({"t":"found","n":12,"i":2})); r.shot("find"); }
     if want("split") { let mut r = rig(with(json!({}))); let l = r.u.loose(); r.u.split_with(&l[2]); r.settle(); r.shot("split"); }
@@ -70,4 +75,48 @@ fn every_widget_draws() { QUICK.set(true); for (k, _, s) in home::WIDGETS { for 
 fn glass_and_wothing() {
     let s = load(&json!({"v":30,"edge":"line","tint":52.0,"menuAlpha":90,"theme":"white"})); assert_eq!((s.s("edge"), s.n("tint"), s.n("menuAlpha"), s.n("tileAlpha")), ("lit", 40.0, 90.0, 46.0)); let s = load(&json!({"v":31,"edge":"line","tint":52.0,"sound":"none"})); assert_eq!((s.s("edge"), s.n("tint"), s.s("sound")), ("line", 52.0, "nothing")); assert_eq!(load(&json!({"v":32,"sound":"none"})).s("sound"), "none"); assert_eq!(load(&json!({"v":30,"edge":"none"})).s("edge"), "none");
     let mut r = Rig::new(with(json!({})), 900.0, 640.0, 1.0); let was = r.u.z.bg; r.on(json!({"t":"mac","look":{"on":true,"dark":false,"base":"#F0E8E0","ink":"#101010","card":"#FFFFFF","accent":"#1E88E5"}})); assert_eq!((r.u.z.bg.to_hex(), r.u.z.accent.to_hex(), r.u.z.dark), ("#F0E8E0".into(), "#1E88E5".into(), false)); r.settle(); r.on(json!({"t":"mac","look":null})); assert!(r.u.z.bg == was); r.on(json!({"t":"mac","look":{"on":true,"dark":false,"base":"#F0E8E0"}})); r.u.set("theme", json!("black")); assert!(r.u.z.bg == was);
+}
+
+/// The spine lying along the top or the bottom does all the standing one does.
+#[test]
+fn the_lying_spine_works() {
+    for edge in ["top", "bottom"] { for look in ["lights", "names", "icons"] {
+        let mut r = Rig::new(with(json!({"tabsEdge":edge,"barTabs":look})), 1200.0, 720.0, 1.0); r.dry = true; let pg = r.u.page_rect(); assert!(pg.w > 1150.0, "{edge} {look} {}", pg.w); assert!(if edge == "top" { pg.y > 30.0 } else { pg.bottom() < 690.0 }); assert!(r.u.geo.cells.len() > 5);
+        let l = r.u.loose(); r.click(id(("tab", &l[1]))); assert_eq!(r.u.active, l[1]); let n = r.u.tabs.len(); r.click(id("new-tab")); assert_eq!(r.u.tabs.len(), n + 1); r.key("Ctrl+W"); r.wait(400.0); assert_eq!(r.u.tabs.len(), n);
+        // carry the second one past the third
+        let l = r.u.loose(); let (x, y) = r.centre(id(("tab", &l[0]))).unwrap(); let (x2, _) = r.centre(id(("tab", &l[1]))).unwrap(); r.u.mouse_move(x, y); r.frame(); r.u.mouse_down(x, y, 0, Mods::default()); r.frame(); for k in 1..=20 { r.u.mouse_move(x + (x2 + 14.0 - x) * k as f32 / 20.0, y); r.frame(); } r.u.mouse_up(x2 + 14.0, y, 0, Mods::default()); r.settle(); let m = r.u.loose(); assert_eq!(m.len(), l.len()); assert_eq!((&m[0], &m[1]), (&l[1], &l[0]), "{edge} {look}");
+        r.click(id("bar-index")); r.wait(500.0); assert!(r.centre(id(("row", &m[2]))).is_some(), "the index is open"); r.click(id(("row", &m[2]))); assert_eq!(r.u.active, m[2]);
+        r.sent.clear(); r.click(id(("winbtn", "close"))); assert_eq!(r.msgs("win")[0]["op"], "close");
+    } }
+}
+/// Each start page opens what stands on it, and typing starts anywhere.
+#[test]
+fn every_start_page_opens_things() {
+    for face in ["poster", "list", "orbit"] { let mut r = Rig::new(with(json!({"homeStyle":face})), 1200.0, 760.0, 1.0); r.dry = true; r.u.new_tab("", false); r.wait(900.0); assert!(r.u.at_home()); r.click(id(("face-site", 0usize))); assert!(r.u.url().contains("youtube"), "{face}: {}", r.u.url()); }
+    for face in ["poster", "list", "orbit", "split", "board", "blank"] { let mut r = Rig::new(with(json!({"homeStyle":face})), 1200.0, 760.0, 1.0); r.dry = true; r.u.new_tab("", false); r.wait(900.0); r.type_("example.org/x"); assert!(r.u.omni.on, "{face}"); r.key("Enter"); assert_eq!(r.u.url(), "https://example.org/x"); r.sound(); }
+}
+/// The overview leads into every part and back, and what was changed can be put back.
+#[test]
+fn the_settings_find_their_way() {
+    let mut r = Rig::new(with(json!({})), 1280.0, 800.0, 1.0); r.dry = true; r.u.open_settings("", ""); r.settle(); assert_eq!(r.u.sheet.as_ref().unwrap().sec, "all");
+    for s in schema() { if s.items.is_empty() { continue; } let i = id(("sec", s.id)); if r.centre(i).is_none() { panic!("{} has no tile", s.id); } r.click(i); assert_eq!(r.u.sheet.as_ref().unwrap().sec, s.id); r.click(id("sheet-back")); assert_eq!(r.u.sheet.as_ref().unwrap().sec, "all"); }
+    r.u.set("radius", json!(3)); r.settle(); r.click(id("set-changed")); r.settle(); let i = id(("undo", "radius")); r.click(i); r.settle(); assert_eq!(r.u.s.n("radius"), defaults()["radius"].as_f64().unwrap() as f32);
+    r.key("Escape"); r.key("Escape"); r.key("Escape"); assert!(r.u.sheet.is_none());
+    r.u.open_settings("home", ""); r.settle(); r.click(id(("pic", "homeStyle", "list"))); assert_eq!(r.u.s.s("homeStyle"), "list");
+}
+/// Every kind of menu can be used with the mouse and with the arrows.
+#[test]
+fn every_kind_of_menu_works() {
+    for m in ["deck", "plain", "index", "tiles"] { let mut r = Rig::new(with(json!({"menuStyle":m})), 1200.0, 760.0, 1.0); r.dry = true; let n = r.u.tabs.len();
+        r.u.main_menu(None); r.settle(); assert!(r.u.menu.is_some()); let l = &r.u.menu.as_ref().unwrap().lv[0]; let sp: Vec<R> = (0..l.items.len()).map(|i| l.spot(i)).collect(); for (i, a) in sp.iter().enumerate() { for b in &sp[i + 1..] { assert!(a.w < 1.0 || b.w < 1.0 || a.right() <= b.x + 0.6 || b.right() <= a.x + 0.6 || a.bottom() <= b.y + 0.6 || b.bottom() <= a.y + 0.6, "{m}: two entries over each other"); } }
+        r.key("Down"); r.key("Enter"); assert!(r.u.menu.is_none(), "{m}"); assert_eq!(r.u.tabs.len(), n + 1, "{m}: the first one is New Tab"); r.sound();
+        r.u.main_menu(None); r.settle(); for _ in 0..40 { r.key("Down"); } for _ in 0..6 { r.key("Right"); r.key("Left"); } for _ in 0..4 { r.key("Escape"); } assert!(r.u.menu.is_none());
+    }
+}
+
+/// When the engine is gone, the browser starts again once, and asks first if it only just started.
+#[test]
+fn a_stopped_engine_brings_the_browser_back() {
+    let mut r = Rig::new(with(json!({})), 1200.0, 760.0, 1.0); r.dry = true; r.sent.clear(); for _ in 0..3 { r.on(json!({"t":"engineGone","soon":false})); } assert_eq!(r.msgs("restart").len(), 1);
+    let mut r = Rig::new(with(json!({})), 1200.0, 760.0, 1.0); r.dry = true; r.sent.clear(); r.on(json!({"t":"engineGone","soon":true})); assert!(r.msgs("restart").is_empty());
 }

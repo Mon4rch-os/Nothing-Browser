@@ -24,11 +24,11 @@ pub fn roaming() -> PathBuf { env_dir("APPDATA") }
 #[allow(dead_code)] pub fn roaming_root() -> PathBuf { env_dir("APPDATA") }
 /// Which of the two browsers this is. They share the engine room and nothing else: own files, own window, own settings.
 /// The generation of the settings file.
-pub const SCHEMA: i64 = if NOTHING { 32 } else { 20 };
+pub const SCHEMA: i64 = if NOTHING { 40 } else { 20 };
 pub const NOTHING: bool = cfg!(feature = "nothing");
 pub const APP: &str = if NOTHING { "Nothing Browser" } else { "Something Browser" };
 pub const ID: &str = if NOTHING { "NothingBrowser" } else { "SomethingBrowser" };
-pub const VERSION: &str = if NOTHING { "3.2.0" } else { "1.0.0" };
+pub const VERSION: &str = "1.0";
 /// With a folder called `Data` beside the app, everything stays in it: a browser of its own, apart from the installed one.
 pub fn portable() -> Option<&'static PathBuf> { static P: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new(); P.get_or_init(|| std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("Data"))).filter(|p| p.is_dir())).as_ref() }
 pub fn local() -> PathBuf { if let Some(p) = portable() { return p.clone(); } let d = env_dir("LOCALAPPDATA").join(ID); let _ = std::fs::create_dir_all(&d); d }

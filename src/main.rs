@@ -13,6 +13,7 @@ mod stage;
 mod sound;
 mod ui;
 mod util;
+mod wall;
 
 use serde_json::{json, Value};
 use std::cell::{Cell, RefCell};
@@ -68,10 +69,14 @@ pub(crate) struct Tab {
     /// where the tab is heading; differs from `host` until that page starts drawing
     aim: RefCell<String>,
     find: RefCell<Option<ICoreWebView2Find>>,
+    /// where its videos are, and whether the page is being asked about that
+    film: RefCell<Vec<[f32; 5]>>,
+    films: Cell<bool>,
 }
 
 /// What runs inside pages: clears site backgrounds and makes pages flow.
 const PAGE_JS: &str = include_str!("../page/page.js");
+const FILM_JS: &str = include_str!("../page/film.js");
 
 /// See-through websites: the interface decides which styles are on, this finds the right one for an address.
 #[derive(Default)]
@@ -232,6 +237,7 @@ impl App {
             if let Ok(w) = t.v.web.cast::<ICoreWebView2_3>() { if flag(|p| w.IsSuspended(p)) { let _ = w.Resume(); } }
         }
         if let (Some(s), Some(v)) = (&self.stage, &t.v.vis) { let _ = s.play(v, to_f(px), "fade", 1.0, 200, true); }
+        self.film_soon(t);
     }
 
     fn resize(self: &Rc<Self>) {
@@ -288,7 +294,32 @@ impl App {
             if t.ready.get() { let r = s.play(v, f, fx, dir, ms, true); util::trace(|| format!("  enter {} {fx} {ms} {f:?} {r:?}", t.id)); }
             else { let _ = s.place(v, f); *self.pending_show.borrow_mut() = Some((t.id.clone(), fx.into(), dir, ms)); unsafe { SetTimer(Some(self.hwnd), 101, 1400, None); } }
         }
+        self.film_soon(t); if let Some(st) = &self.stage { st.solid(self.shut_glass(), !self.page_full.get()); }
     }
+    /// Pages lie see-through over the wallpaper; the videos in them shouldn't. The page is asked where they are and answers
+    /// whenever that changes. Pages that aren't see-through, or can't be seen, are never asked.
+    fn film(self: &Rc<Self>, t: &Rc<Tab>) {
+        let Some(st) = &self.stage else { return }; let how = s(&self.prefs.borrow().v, "film").to_string();
+        let seen = (*self.cur.borrow() == t.id || self.pane_of(&t.id).is_some()) && !t.lean.get();
+        if how == "off" || !seen || !st.see_through() { if !t.film.borrow().is_empty() { t.film.borrow_mut().clear(); if let Some(v) = &t.v.vis { let _ = st.films(v, &[]); } st.solid(self.shut_glass(), !self.page_full.get()); } return; }
+        if t.films.replace(true) { return; }
+        let l: Vec<Vec<i64>> = t.film.borrow().iter().map(|q| q.iter().map(|x| *x as i64).collect()).collect(); let was = json!(l).to_string();
+        let args = json!({"expression": format!("{}({})", FILM_JS.trim_end(), json!(was)), "awaitPromise": true, "returnByValue": true}).to_string();
+        let (me, tt) = (self.clone(), t.clone()); let j = wide(&args);
+        let ok = unsafe { t.v.web.CallDevToolsProtocolMethod(w!("Runtime.evaluate"), PCWSTR(j.as_ptr()), &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |r, j| {
+            tt.films.set(false); let v: Value = serde_json::from_str(&j).unwrap_or(Value::Null);
+            let Some(l) = v["result"]["value"].as_str().filter(|_| r.is_ok() && me.tab(&tt.id).is_some()).and_then(|x| serde_json::from_str::<Vec<[f32; 5]>>(x).ok()) else { me.show_films(&tt, vec![]); return Ok(()) };
+            me.show_films(&tt, l); me.film(&tt); Ok(())
+        }))) }; if ok.is_err() { t.films.set(false); }
+    }
+    fn show_films(&self, t: &Rc<Tab>, l: Vec<[f32; 5]>) {
+        if *t.film.borrow() == l { return; } util::trace(|| format!("videos in {}: {l:?}", t.id)); *t.film.borrow_mut() = l; let Some(st) = &self.stage else { return };
+        if s(&self.prefs.borrow().v, "film") != "page" && t.film.borrow().iter().all(|q| q[4] >= 0.0) { if let Some(v) = &t.v.vis { if let Err(e) = st.films(v, &t.film.borrow()) { util::log(&format!("solid videos: {e}")); } } } else if let Some(v) = &t.v.vis { let _ = st.films(v, &[]); }
+        st.solid(self.shut_glass(), !self.page_full.get());
+    }
+    /// Whether the glass is shut at the moment: something fills the screen, or the whole page is to be solid while it has a video.
+    fn shut_glass(&self) -> bool { let p = self.prefs.borrow(); self.page_full.get() && b(&p.v, "filmFull") || self.current().is_some_and(|t| { let f = t.film.borrow(); !f.is_empty() && (s(&p.v, "film") == "page" || f.iter().any(|q| q[4] < 0.0)) }) }
+    fn film_soon(&self, t: &Rc<Tab>) { if let Some(a) = windows_().into_iter().find(|w| w.hwnd == self.hwnd) { a.film(t); } }
     fn page_ready(&self, id: &str) {
         let Some(t) = self.tab(id) else { return };
         if t.ready.replace(true) { return; }
@@ -495,6 +526,7 @@ impl App {
                 let _ = SetWindowPos(self.hwnd, None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
             }
         }
+        if let Some(st) = &self.stage { st.solid(self.shut_glass(), !(on && page)); }
         self.say(json!({"t":"full","on":on,"page":page}));
     }
     fn save_place(&self) {
@@ -631,10 +663,13 @@ impl App {
                 "focus" => self.focus(if s(m, "who") == "ui" { Over::Ui } else { Over::Page }),
                 "bounds" => { self.bounds.set([n(m, "x"), n(m, "y"), n(m, "w"), n(m, "h")]); self.place(); }
                 "wall" => self.wallpaper(true),
+                "wallHold" => wall::hold(self.hwnd.0 as isize, wall::Hold { pause: b(m, "pause"), mute: b(m, "mute") }),
+                "wallDo" => { wall::tell(s(m, "op")); }
+                "wallAsk" => { let on = wall::running().is_some(); self.say(json!({"t":"wallState","on":on})); }
                 "note" => util::log(&format!("note: {}", s(m, "text").chars().take(120).collect::<String>())),
                 "recede" => if let Some(st) = &self.stage { let c = self.client(); let _ = st.recede(b(m, "on"), n(m, "k") as f32, n(m, "ms") as i64, c.right as f32, c.bottom as f32); },
                 "keys" => *self.keys.borrow_mut() = m.get("list").and_then(|l| l.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default(),
-                "prefs" => { self.prefs.borrow_mut().v = m.clone(); self.look(); let all: Vec<_> = self.tabs.borrow().values().cloned().collect(); for t in all { self.apply_prefs(&t); } }
+                "prefs" => { self.prefs.borrow_mut().v = m.clone(); self.look(); let all: Vec<_> = self.tabs.borrow().values().cloned().collect(); for t in all { self.apply_prefs(&t); self.film(&t); } if let Some(st) = &self.stage { st.solid(self.shut_glass(), !self.page_full.get()); } }
                 "zen" => {
                     let strs = |v: &Value| -> HashMap<String, String> { v.as_object().map(|o| o.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default() };
                     {
@@ -666,7 +701,7 @@ impl App {
                 "forgot" => self.others(json!({"t":"sync","file":"history","data":m.get("data")})),
                 "window" => { let urls = m.get("urls").and_then(|u| u.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default(); if let Err(e) = open_window(String::new(), b(m, "private"), urls, m.get("seed").cloned().unwrap_or(Value::Null), Some(self)) { util::log(&format!("new window: {e}")); } }
                 "quitAll" => { CLOSING.with(|c| c.set(true)); for w in windows_() { let _ = PostMessageW(Some(w.hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)); } }
-                "restart" => { let _ = std::process::Command::new(std::env::current_exe().unwrap_or_default()).arg("--restart").spawn(); CLOSING.with(|c| c.set(true)); for w in windows_() { let _ = PostMessageW(Some(w.hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)); } }
+                "restart" => { if CLOSING.with(|c| c.get()) { return; } let _ = std::process::Command::new(std::env::current_exe().unwrap_or_default()).arg("--restart").spawn(); CLOSING.with(|c| c.set(true)); for w in windows_() { let _ = PostMessageW(Some(w.hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)); } }
                 "panes" => { let l = m.get("list").and_then(|l| l.as_array()).map(|a| a.iter().map(|x| (s(x, "id").to_string(), [n(x, "x"), n(x, "y"), n(x, "w"), n(x, "h")])).collect()).unwrap_or_default(); self.set_panes(l, n(m, "r") as f32); }
                 "menubar" => self.menubar(m.get("menus").unwrap_or(&Value::Null)),
                 "edit" => self.edit(s(m, "op")),
@@ -857,7 +892,7 @@ fn plug(a: &Rc<App>, v: &mut View, layer: Option<ContainerVisual>) -> Result<()>
     v.vis = layer;
     if let (Some(c), Some(l)) = (&v.comp, &v.vis) {
         unsafe {
-            c.SetRootVisualTarget(l)?;
+            c.SetRootVisualTarget(&stage::Stage::inner(l))?;
             let (me, cc) = (Rc::downgrade(a), c.clone());
             let mut tok = 0i64;
             c.add_CursorChanged(&CursorChangedEventHandler::create(Box::new(move |_, _| {
@@ -937,7 +972,7 @@ fn new_tab(a: &Rc<App>, id: String, url: String, private: bool, zoom: f64, opene
             plug(&me, &mut v, layer)?;
             basics(&v.web, false)?;
             unsafe { let _ = v.ctl.SetBounds(me.page_px()); let _ = v.ctl.SetIsVisible(false); if zoom > 0.0 { let _ = v.ctl.SetZoomFactor(zoom); } }
-            let t = Rc::new(Tab { id: id.clone(), v, ready: Cell::new(me.stage.is_none()), hide_at: Cell::new(false), lean: Cell::new(false), script: Default::default(), host: Default::default(), armed: Default::default(), aim: Default::default(), find: Default::default() });
+            let t = Rc::new(Tab { id: id.clone(), v, ready: Cell::new(me.stage.is_none()), hide_at: Cell::new(false), lean: Cell::new(false), script: Default::default(), host: Default::default(), armed: Default::default(), aim: Default::default(), find: Default::default(), film: Default::default(), films: Cell::new(false) });
             wire(&me, &t, private)?;
             me.apply_prefs(&t);
             me.tabs.borrow_mut().insert(id.clone(), t.clone());
@@ -983,7 +1018,7 @@ fn wire(a: &Rc<App>, t: &Rc<Tab>, private: bool) -> Result<()> {
         })), &mut tok)?;
         let (me, i, tt) = (a.clone(), id.clone(), Rc::downgrade(t));
         w.add_ContentLoading(&ContentLoadingEventHandler::create(Box::new(move |w, _| {
-            if let (Some(t), Some(w)) = (tt.upgrade(), w) { *t.host.borrow_mut() = host_of(&get(|p| w.Source(p))); me.clear_page(&t); me.run_page(&t); me.store_page(&t); }
+            if let (Some(t), Some(w)) = (tt.upgrade(), w) { *t.host.borrow_mut() = host_of(&get(|p| w.Source(p))); me.clear_page(&t); me.run_page(&t); me.store_page(&t); me.film(&t); }
             me.page_ready(&i);
             Ok(())
         })), &mut tok)?;
@@ -997,7 +1032,7 @@ fn wire(a: &Rc<App>, t: &Rc<Tab>, private: bool) -> Result<()> {
         w.add_NavigationCompleted(&NavigationCompletedEventHandler::create(Box::new(move |w, _| {
             me.page_ready(&i);
             // in case the styles arrived while the page was on its way
-            if let Some(t) = tt.upgrade() { me.run_page(&t); }
+            if let Some(t) = tt.upgrade() { me.run_page(&t); me.film(&t); }
             if let Some(w) = w { x(json!({"loading":false,"url":get(|p| w.Source(p)),"back":flag(|p| w.CanGoBack(p)),"fwd":flag(|p| w.CanGoForward(p))})); }
             Ok(())
         })), &mut tok)?;
@@ -1008,6 +1043,8 @@ fn wire(a: &Rc<App>, t: &Rc<Tab>, private: bool) -> Result<()> {
             let mut k = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
             if let Some(x) = args { let _ = x.ProcessFailedKind(&mut k); }
             util::log(&format!("page process failed: {}", k.0));
+            // without the engine every page is dead, and no page can bring it back: start again with the same tabs
+            if k == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED && !CLOSING.with(|c| c.get()) { me.say(json!({"t":"engineGone","soon":since() < 30_000})); }
             if k == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE { me.say(json!({"t":"stuck","id":i})); }
             if k == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED { me.say(json!({"t":"crash","id":i})); }
             Ok(())
@@ -1288,7 +1325,7 @@ extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT
                 SetTimer(Some(hwnd), T_BYE, 900, None);
                 LRESULT(0)
             }
-            WM_DESTROY => {
+            WM_DESTROY => { wall::hold(hwnd.0 as isize, Default::default());
                 let _ = RevokeDragDrop(hwnd);
                 let tabs = a.tabs.take();
                 for t in tabs.values() { let _ = t.v.ctl.Close(); }
@@ -1353,7 +1390,13 @@ fn engine_args(set: &Value) -> String {
     match s(set, "autoplay") { "block" => a.push_str(" --autoplay-policy=document-user-activation-required"), "allow" => a.push_str(" --autoplay-policy=no-user-gesture-required"), _ => {} }
     // pages of the same site share a process; the least also does without the spare one that waits for the next site
     match s(set, "memory") { "speed" => {} "least" => a.push_str(" --process-per-site --disable-features=SpareRendererForSitePerProcess"), _ => a.push_str(" --process-per-site") }
+    // how much of a video is kept loaded: 150 MB unless told otherwise, which is most of what a long one adds to a page
+    match s(set, "memory") { "speed" => {} "least" => a.push_str(" --mse-video-buffer-size-limit-mb=30 --mse-audio-buffer-size-limit-mb=4"), _ => a.push_str(" --mse-video-buffer-size-limit-mb=60") }
     if set.get("gpu") == Some(&Value::Bool(false)) { a.push_str(" --disable-gpu"); }
+    // video planes of their own can flicker over a wallpaper that moves; without them videos go the same way as everything else
+    if match s(set, "videoPath") { "plain" => true, "normal" => false, _ => wall::about() } { a.push_str(" --disable-direct-composition-video-overlays"); }
+    // a wallpaper that is a video itself keeps the card's video reader busy. On the one PC where both glitched, only the run with the processor reading was clean
+    if match s(set, "videoRead") { "cpu" => true, "gpu" => false, _ => wall::about() } { a.push_str(" --disable-accelerated-video-decode"); }
     if set.get("smooth") == Some(&Value::Bool(false)) { a.push_str(" --disable-smooth-scrolling"); }
     let proxy = s(set, "proxy");
     if !proxy.is_empty() && proxy.chars().all(|c| c.is_ascii_alphanumeric() || ":/.-_[]".contains(c)) { a.push_str(&format!(" --proxy-server={proxy}")); }
@@ -1497,7 +1540,7 @@ fn main() {
         let wc = WNDCLASSEXW { cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32, style: CS_DBLCLKS, lpfnWndProc: Some(proc), hInstance: inst, hIcon: icon, hIconSm: icon, hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(), lpszClassName: class(), ..Default::default() };
         RegisterClassExW(&wc);
 
-        movein::move_in();
+        movein::move_in(); wall::mend();
         // before 1.3 bookmarks lived in the same file as the tabs
         if !util::exists("bookmarks") { if let Some(l) = util::load("data").get("bookmarks").filter(|l| l.as_array().is_some_and(|a| !a.is_empty())) { util::save("bookmarks", &l.to_string()); } }
         let set = util::load("settings");
@@ -1526,4 +1569,8 @@ mod place {
         assert_eq!(f(678, 237, 1849, 981), (79, 54, 1849, 981)); assert_eq!(f(236, 113, 1536, 890), (236, 113, 1536, 890));
         assert_eq!(f(-900, -50, 1000, 700), (-8, 0, 1000, 700)); assert_eq!(f(10, 10, 4000, 3000), (8, 0, 1920, 1035));
     }
+}
+
+#[cfg(test)] mod engine_tests { use super::*;
+    #[test] fn who_reads_videos_can_be_chosen() { let has = |v: Value| engine_args(&v).contains("--disable-accelerated-video-decode"); assert!(has(json!({"videoRead":"cpu"}))); assert!(!has(json!({"videoRead":"gpu"}))); assert!(engine_args(&json!({"memory":"balanced"})).contains("--mse-video-buffer-size-limit-mb=60")); assert!(!engine_args(&json!({"memory":"speed"})).contains("mse-video")); }
 }

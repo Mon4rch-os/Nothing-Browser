@@ -35,6 +35,8 @@ pub struct Stage {
     awake: std::cell::Cell<bool>,
     back: std::cell::Cell<Option<f32>>,
     crisp: std::cell::Cell<bool>,
+    solid: std::cell::Cell<bool>,
+    films: std::cell::RefCell<Vec<(ContainerVisual, Vec<Film>)>>,
 }
 /// How see-through the window is. `tint` is the colour laid over the blur, `page` the opacity of web pages,
 /// `idle` how much of both is left while another window has the focus.
@@ -57,6 +59,10 @@ fn queue() -> Result<()> {
     }
     Ok(())
 }
+
+/// The see-through layer of a page and the page in it.
+fn inside(v: &Visual) -> Option<(ContainerVisual, ContainerVisual)> { let l: ContainerVisual = v.cast::<ContainerVisual>().ok()?.Children().ok()?.into_iter().next()?.cast().ok()?; let w = l.Children().ok()?.into_iter().next()?.cast().ok()?; Some((l, w)) }
+type Film = (SpriteVisual, CompositionVisualSurface, RectangleClip, [f32; 5]);
 
 impl Stage {
     pub fn new(hwnd: HWND) -> Result<Stage> {
@@ -86,7 +92,7 @@ impl Stage {
             kids.InsertAtTop(&between)?;
             kids.InsertAtTop(&vis[1])?;
             let clip = comp.CreateRectangleClip()?;
-            Ok(Stage { comp, faces: Default::default(), vis, between, sheets: Default::default(), frost: Default::default(), root, _target: target, blur, bg, pages, clip, glass: std::cell::Cell::new(Glass { on: false, blur: false, tint: 1.0, page: 1.0, idle: 1.0 }), awake: std::cell::Cell::new(true), back: std::cell::Cell::new(None), crisp: std::cell::Cell::new(false) })
+            Ok(Stage { comp, faces: Default::default(), vis, between, sheets: Default::default(), frost: Default::default(), root, _target: target, blur, bg, pages, clip, glass: std::cell::Cell::new(Glass { on: false, blur: false, tint: 1.0, page: 1.0, idle: 1.0 }), awake: std::cell::Cell::new(true), back: std::cell::Cell::new(None), crisp: std::cell::Cell::new(false), solid: std::cell::Cell::new(false), films: Default::default() })
         }
     }
     pub fn color(&self, rgb: u32) -> Result<()> {
@@ -105,12 +111,15 @@ impl Stage {
     /// A page that is already see-through keeps its text at full strength.
     pub fn crisp(&self, on: bool) { if self.crisp.replace(on) != on { let _ = self.levels(260); } }
     pub fn focus(&self, on: bool) { if self.awake.replace(on) != on { let _ = self.levels(260); } }
-    fn page_level(&self) -> f32 { let g = self.glass.get(); if !g.on { 1.0 } else { (if self.crisp.get() { 1.0 } else { g.page }) * if self.awake.get() { 1.0 } else { g.idle } } }
+    /// While a video fills the screen, or for as long as you like, nothing behind the window shows through.
+    pub fn solid(&self, on: bool, blur: bool) { if self.solid.replace(on) == on { return; } let g = self.glass.get(); let _ = self.blur.SetIsVisible(g.on && g.blur && blur); let _ = self.levels(if blur { 160 } else { 0 }); }
+    pub fn see_through(&self) -> bool { let g = self.glass.get(); g.on && !self.crisp.get() && (g.page < 0.995 || g.idle < 0.995) }
+    fn page_level(&self) -> f32 { let g = self.glass.get(); if !g.on || self.solid.get() { 1.0 } else { (if self.crisp.get() { 1.0 } else { g.page }) * if self.awake.get() { 1.0 } else { g.idle } } }
     fn levels(&self, ms: i64) -> Result<()> {
         let (g, e) = (self.glass.get(), self.ease(true)?);
-        let t = if !g.on { 1.0 } else { g.tint * if self.awake.get() { 1.0 } else { g.idle } };
+        let t = if !g.on || self.solid.get() { 1.0 } else { g.tint * if self.awake.get() { 1.0 } else { g.idle } };
         self.fade(&self.bg.cast()?, None, t, ms, &e, 1.0)?;
-        if self.back.get().is_none() { self.fade(&self.pages.cast()?, None, self.page_level(), ms, &e, 1.0)?; }
+        let k = self.page_level(); for p in self.pages.Children()? { if let Some((l, _)) = inside(&p) { self.fade(&l.cast()?, None, k, ms, &e, 1.0)?; } }
         Ok(())
     }
     /// With glass on, pages are cut to the inside of the frame. Set for every picture while the frame moves, so both stay together.
@@ -167,10 +176,27 @@ impl Stage {
         Ok(())
     }
     pub fn page(&self) -> Result<ContainerVisual> {
-        let v = self.comp.CreateContainerVisual()?;
+        // the page itself lies two layers down: the one in between is see-through, and solid videos go on top of that
+        let (v, l, w) = (self.comp.CreateContainerVisual()?, self.comp.CreateContainerVisual()?, self.comp.CreateContainerVisual()?);
+        for x in [&l, &w] { x.SetRelativeSizeAdjustment(ONE)?; }
+        l.Children()?.InsertAtTop(&w)?; l.SetOpacity(self.page_level())?; v.Children()?.InsertAtTop(&l)?;
         v.SetOpacity(0.0)?;
         self.pages.Children()?.InsertAtTop(&v)?;
         Ok(v)
+    }
+    /// Where the engine draws the page.
+    pub fn inner(v: &ContainerVisual) -> ContainerVisual { v.cast::<Visual>().ok().and_then(|x| inside(&x)).map(|x| x.1).unwrap_or_else(|| v.clone()) }
+    /// The same picture of these parts of the page once more, solid. A moving wallpaper then can't play through a video.
+    pub fn films(&self, v: &ContainerVisual, l: &[[f32; 5]]) -> Result<()> {
+        let mut all = self.films.borrow_mut(); let n = match all.iter().position(|x| x.0 == *v) { Some(n) => n, None if l.is_empty() => return Ok(()), None => { all.push((v.clone(), vec![])); all.len() - 1 } }; let have = &mut all[n].1;
+        while have.len() > l.len() { if let Some(f) = have.pop() { v.Children()?.Remove(&f.0)?; } }
+        for (i, q) in l.iter().enumerate() {
+            if i >= have.len() { let (sp, vs) = (self.comp.CreateSpriteVisual()?, self.comp.CreateVisualSurface()?); vs.SetSourceVisual(&Stage::inner(v))?; let b = self.comp.CreateSurfaceBrushWithSurface(&vs)?; b.SetStretch(CompositionStretch::Fill)?; sp.SetBrush(&b)?; let c = self.comp.CreateRectangleClip()?; sp.SetClip(&c)?; v.Children()?.InsertAtTop(&sp)?; have.push((sp, vs, c, [-1.0; 5])); }
+            let f = &mut have[i]; if f.3 == *q { continue; } f.3 = *q; let z = Vector2 { X: q[2], Y: q[3] };
+            f.1.SetSourceOffset(Vector2 { X: q[0], Y: q[1] })?; f.1.SetSourceSize(z)?; f.0.SetOffset(v3(q[0], q[1], 0.0))?; f.0.SetSize(z)?;
+            let k = Vector2 { X: q[4], Y: q[4] }; f.2.SetTopLeftRadius(k)?; f.2.SetTopRightRadius(k)?; f.2.SetBottomLeftRadius(k)?; f.2.SetBottomRightRadius(k)?; f.2.SetRight(q[2])?; f.2.SetBottom(q[3])?;
+        }
+        if l.is_empty() { all.remove(n); } Ok(())
     }
     pub fn place(&self, v: &ContainerVisual, r: [f32; 4]) -> Result<()> {
         let _ = v.StopAnimation(h!("Offset"));
@@ -242,7 +268,7 @@ impl Stage {
         self.pages.SetCenterPoint(v3(w / 2.0, h / 2.0, 0.0))?;
         let s = if on { 1.0 - 0.08 * k } else { 1.0 };
         self.back.set(on.then_some(k));
-        self.fade(&self.pages.cast()?, None, if on { (1.0 - k) * self.page_level() } else { self.page_level() }, ms, &e, 1.0)?;
+        self.fade(&self.pages.cast()?, None, if on { 1.0 - k } else { 1.0 }, ms, &e, 1.0)?;
         self.slide(&self.pages, h!("Scale"), None, v3(s, s, 1.0), ms, &e)
     }
     /// A layer above everything, for extension pop-ups.
@@ -259,7 +285,7 @@ impl Stage {
         self.slide(v, h!("Scale"), Some(v3(0.96, 0.96, 1.0)), v3(1.0, 1.0, 1.0), 220, &e)
     }
     pub fn hide_popup(&self, v: &ContainerVisual) { let _ = v.StopAnimation(h!("Opacity")); let _ = v.SetOpacity(0.0); }
-    pub fn remove(&self, v: &ContainerVisual) { let _ = self.pages.Children().and_then(|c| c.Remove(v)); }
+    pub fn remove(&self, v: &ContainerVisual) { let _ = self.films(v, &[]); let _ = self.pages.Children().and_then(|c| c.Remove(v)); }
     pub fn raise(&self, v: &ContainerVisual) { if let Ok(c) = self.pages.Children() { let _ = c.Remove(v); let _ = c.InsertAtTop(v); } }
 }
 

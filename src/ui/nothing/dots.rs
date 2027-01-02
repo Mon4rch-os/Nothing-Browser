@@ -138,11 +138,24 @@ pub fn sign(k: &str) -> &'static [&'static str] { match k {
     "window" => &["#######", "#######", "#.....#", "#.....#", "#.....#", "#######"],
     "split" => &["###.###", "#.#.#.#", "#.#.#.#", "#.#.#.#", "#.#.#.#", "###.###"],
     "eye" => &["..###..", ".#...#.", "#..#..#", ".#...#.", "..###.."],
+    "print" => &["..###..", "..#.#..", "#######", "#.....#", "#.###.#", "..#.#..", "..###.."],
+    "scissors" => &["#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", "##...##", "##...##"],
+    "share" => &["....###", ".....##", "....#.#", "#..#...", "#.#..#.", "#....#.", "######."],
+    "screenshot" => &["##...##", "#.....#", ".......", "...#...", ".......", "#.....#", "##...##"],
+    "heart" => &[".##.##.", "#######", "#######", "#######", ".#####.", "..###..", "...#..."],
+    "list" => &["#.#####", ".......", "#.#####", ".......", "#.#####"],
+    "corner" => &["####...", "....#..", ".....#.", "......#", "......#", "......#"],
+    "spine" => &["#####.#", "#...#.#", "#...#..", "#...#.#", "#...#.#", "#####.."],
+    "round" => &["..###..", ".#...#.", "#..#..#", "#.###.#", "#..#..#", ".#...#.", "..###.."],
+    "keys" => &["#######", "#.#.#.#", "#######", "#.....#", "#.###.#", "#######"],
+    "note" => &["..#####", "..#...#", "..#...#", "..#...#", "###.###", "###.###"],
     "power" => &["...#...", ".#.#.#.", "#..#..#", "#..#..#", "#.....#", ".#...#.", "..###.."],
     _ => &["..###..", ".#...#.", "#.....#", "#..#..#", "#.....#", ".#...#.", "..###.."],
 } }
+/// Whether there is a sign of that name.
+pub fn is_sign(k: &str) -> bool { !k.is_empty() && sign(alias(k)) != sign("?") }
 /// Names the shared part of the browser uses for the same signs.
-pub fn alias(k: &str) -> &str { match k { "chevronleft" => "back", "chevronright" => "fwd", "refresh" => "reload", "clockback" => "clock", "note" | "edit" => "text", "paint" => "sparkle", "pushpin" => "pin", "eyeoff" | "minus" if k == "eyeoff" => "eye", "external" => "window", "shield" => "lock", "image" => "camera", "terminal" => "prompt", "reader" => "text", "drop" => "moon", "code" => "text", "up_" | "chevronup" => "up", "chevrondown" => "down", x => x } }
+pub fn alias(k: &str) -> &str { match k { "chevronleft" => "back", "chevronright" => "fwd", "refresh" => "reload", "clockback" => "clock", "edit" => "text", "paint" => "sparkle", "pushpin" => "pin", "eyeoff" | "minus" if k == "eyeoff" => "eye", "external" => "window", "shield" => "lock", "image" => "camera", "terminal" => "prompt", "reader" => "text", "drop" => "moon", "code" => "text", "up_" | "chevronup" => "up", "forward" => "fwd", "max" => "zoom", "files" => "folder", "pulse" => "bar", "spaces" => "dots", "chevrondown" => "down", x => x } }
 
 /// Weather for the round display.
 pub fn sky(kind: u8, day: bool) -> &'static [&'static str] { match (kind, day) {

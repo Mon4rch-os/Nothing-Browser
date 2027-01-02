@@ -40,6 +40,10 @@ impl Ui {
         let it = if self.omni.sel >= 0 { self.omni.items.get(self.omni.sel as usize).cloned() } else { None }; let key = match &it { Some(i) => format!("{}|{}", i.icon, i.img.as_ref().map(|x| id(x)).unwrap_or(0)), None => "none".into() }; if self.own.face.0 != key {
             let mut b = Buf::new(25); let mut done = false; if let Some(im) = it.as_ref().and_then(|i| i.img.as_ref()) { if let Some(px) = im.split_once(',').map(|x| crate::util::unbase64(x.1)).and_then(|b| gfx::decode(&b, 64)) { b.picture(&px, self.z.dark); done = b.v.iter().any(|v| *v > 0.3); } } if !done { b = Buf::new(25); b.art_x(sign(alias(it.as_ref().map(|i| i.icon.as_str()).unwrap_or("search"))), 2, 0, 1.0); }
             let was = std::mem::replace(&mut self.own.face, (key, b, self.now, None)); self.own.face.3 = Some(Box::new(was.1)); }
+        self.face_mix()
+    }
+    /// One large picture dissolving into the next.
+    pub fn face_mix(&mut self) -> Buf {
         let (_, b, at, was) = &self.own.face; let p = if self.a.feel.on { ((self.now - at) / 260.0).clamp(0.0, 1.0) as f32 } else { 1.0 }; if p >= 1.0 { return b.clone(); } let mut o = b.clone(); if let Some(w) = was.as_ref().filter(|w| w.n == o.n) { for (i, v) in o.v.iter_mut().enumerate() { let h = ((i * 7919) % 97) as f32 / 97.0; let k = ((p * 1.6 - h * 0.6) * 1.6).clamp(0.0, 1.0); *v = w.v[i] + (*v - w.v[i]) * k; } } self.keep_going(); o
     }
 }
