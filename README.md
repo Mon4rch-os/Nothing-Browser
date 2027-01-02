@@ -141,7 +141,7 @@ MIT, see `LICENSE.txt`. Other people's work in it is listed in `THIRD-PARTY.txt`
 
 ## The family
 
-[Wothing OS](https://github.com/Mon4rch-os/Wothing-OS) · [Hearth](https://github.com/Mon4rch-os/Hearth) · [Nothing Explorer](https://github.com/Mon4rch-os/Nothing-Explorer) · [Nothing Terminal](https://github.com/Mon4rch-os/Nothing-Terminal) · [Nothing Text](https://github.com/Mon4rch-os/Nothing-Text) · [DotBar](https://github.com/Mon4rch-os/Dot-Bar)
+[Wothing OS](https://github.com/Mon4rch-os/Wothing-OS) · [Something Browser](https://github.com/Mon4rch-os/Something-Browser) · [Hearth](https://github.com/Mon4rch-os/Hearth) · [Nothing Explorer](https://github.com/Mon4rch-os/Nothing-Explorer) · [Nothing Terminal](https://github.com/Mon4rch-os/Nothing-Terminal) · [Nothing Text](https://github.com/Mon4rch-os/Nothing-Text) · [DotBar](https://github.com/Mon4rch-os/Dot-Bar)
 
 Website: https://mon4rch-os.github.io/
 
